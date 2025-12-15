@@ -1,18 +1,388 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>To-Do List</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Selamat Natal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --card-width: 85vw; /* Lebar responsif untuk HP */
+            --card-height: 55vh; /* Tinggi proporsional */
+            --bg-color: #1a1a2e;
+            --card-front-color: #c0392b; /* Merah Natal */
+            --card-back-color: #fffaf0; /* Putih Gading */
+            --ribbon-color: #f1c40f; /* Emas */
+            --text-color: #2c3e50;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            height: 100vh;
+            overflow: hidden; /* Mencegah scrollbar */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Poppins', sans-serif;
+            position: relative;
+        }
+
+        /* --- Canvas Salju --- */
+        #snow-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1; /* Di belakang kartu tapi di atas background */
+            pointer-events: auto; /* Agar bisa mendeteksi klik/sentuh */
+        }
+
+        /* --- Container Kartu --- */
+        .scene {
+            width: var(--card-width);
+            height: var(--card-height);
+            perspective: 1000px;
+            z-index: 10; /* Di atas salju */
+            cursor: pointer;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 1s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        /* Class untuk membalik kartu */
+        .card.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        /* Sisi Depan & Belakang */
+        .card__face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        /* --- Desain Depan (Kado) --- */
+        .card__face--front {
+            background: var(--card-front-color);
+            background-image: radial-gradient(circle at center, #e74c3c 0%, #c0392b 100%);
+            border: 2px solid #a93226;
+        }
+
+        .front-text {
+            color: #fff;
+            font-family: 'Great Vibes', cursive;
+            font-size: 2.5rem;
+            z-index: 5;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            margin-top: 20px;
+        }
+
+        .tap-hint {
+            color: rgba(255,255,255,0.8);
+            font-size: 0.8rem;
+            margin-top: 10px;
+            z-index: 5;
+            animation: pulse 2s infinite;
+        }
+
+        /* --- Efek Pita --- */
+        .ribbon-vertical {
+            position: absolute;
+            width: 40px;
+            height: 100%;
+            background: var(--ribbon-color);
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            transition: transform 0.8s ease-in-out, opacity 0.5s;
+            z-index: 2;
+        }
+
+        .ribbon-horizontal {
+            position: absolute;
+            width: 100%;
+            height: 40px;
+            background: var(--ribbon-color);
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            transition: transform 0.8s ease-in-out, opacity 0.5s;
+            z-index: 2;
+        }
+
+        /* Animasi Pita saat dibuka */
+        .card.is-open .ribbon-vertical {
+            transform: scaleY(0);
+            opacity: 0;
+        }
+        .card.is-open .ribbon-horizontal {
+            transform: scaleX(0);
+            opacity: 0;
+        }
+
+        /* Hiasan Pita Tengah (Bow) */
+        .bow {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            z-index: 4;
+            transition: transform 0.8s ease, opacity 0.5s;
+        }
+        .bow::before, .bow::after {
+            content: '';
+            position: absolute;
+            top: 10px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50% 50% 0 50%;
+            background: radial-gradient(circle at 30% 30%, #f7dc6f, #d4ac0d);
+            border: 1px solid #b7950b;
+        }
+        .bow::before { left: 0; transform: rotate(30deg); }
+        .bow::after { right: 0; transform: rotate(-30deg) scaleX(-1); }
+        
+        .card.is-open .bow {
+            transform: scale(2) rotate(180deg);
+            opacity: 0;
+        }
+
+        /* --- Desain Belakang (Pesan) --- */
+        .card__face--back {
+            background-color: var(--card-back-color);
+            transform: rotateY(180deg);
+            padding: 30px;
+            text-align: center;
+            border: 8px solid var(--card-front-color);
+        }
+
+        .card__face--back::before {
+            content: "";
+            position: absolute;
+            top: 10px; left: 10px; right: 10px; bottom: 10px;
+            border: 2px dashed var(--card-front-color);
+            border-radius: 8px;
+            pointer-events: none;
+        }
+
+        .back-header {
+            font-family: 'Great Vibes', cursive;
+            font-size: 2.2rem;
+            color: var(--card-front-color);
+            margin-bottom: 15px;
+        }
+
+        .back-message {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #555;
+            margin-bottom: 20px;
+        }
+
+        .tree-icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .footer {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: auto;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.6; }
+            50% { opacity: 1; }
+            100% { opacity: 0.6; }
+        }
+
+    </style>
 </head>
 <body>
-  <div class="container">
-    <h1>To-Do List</h1>
-    <input type="text" id="taskInput" placeholder="Enter a task">
-    <button id="addTaskButton">Add Task</button>
-    <ul id="taskList"></ul>
-  </div>
-  <script src="script.js"></script>
+
+    <canvas id="snow-canvas"></canvas>
+
+    <div class="scene">
+        <div class="card" id="christmasCard">
+            <div class="card__face card__face--front">
+                <div class="ribbon-vertical"></div>
+                <div class="ribbon-horizontal"></div>
+                <div class="bow"></div>
+                <div class="front-text">Selamat Natal</div>
+                <div class="tap-hint">(Ketuk untuk membuka)</div>
+            </div>
+
+            <div class="card__face card__face--back">
+                <div class="tree-icon">🎄</div>
+                <h2 class="back-header">Merry Christmas!</h2>
+                <p class="back-message">
+                    Selamat Natal, semoga kasih yang lahir di hari suci ini menghangatkan hati, menenangkan jiwa, dan membawa harapan baru dalam setiap langkah hidupmu. <br><br>
+                    Biarlah momen ini menjadi awal dari tahun yang penuh berkat dan kebahagiaan.
+                </p>
+                <div class="footer">Warm Wishes</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* --- 1. Logika Kartu (Flip & Pita) --- */
+        const card = document.getElementById('christmasCard');
+        
+        card.addEventListener('click', function() {
+            // Tambahkan class 'is-open' untuk animasi pita hilang
+            if (!this.classList.contains('is-open')) {
+                this.classList.add('is-open');
+                
+                // Tunggu sebentar (300ms) agar efek pita terlihat mulai bergerak, baru flip
+                setTimeout(() => {
+                    this.classList.add('is-flipped');
+                }, 300);
+            } else {
+                // Jika sudah terbuka, flip balik saja (opsional)
+                this.classList.toggle('is-flipped');
+            }
+        });
+
+        /* --- 2. Logika Salju (Canvas & Physics) --- */
+        const canvas = document.getElementById('snow-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let flakes = [];
+        
+        // Konfigurasi Salju
+        const flakeCount = 150; // Jumlah salju (jangan terlalu banyak agar ringan di HP)
+        const gravity = 0.5; // Kecepatan jatuh
+        const wind = 0; // Angin default
+
+        // Setup Ukuran Canvas
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Kelas Kepingan Salju
+        class Flake {
+            constructor() {
+                this.reset(true);
+            }
+
+            reset(initial = false) {
+                this.x = Math.random() * width;
+                this.y = initial ? Math.random() * height : -10;
+                this.size = Math.random() * 3 + 1; // Ukuran 1px - 4px
+                this.speedY = Math.random() * 1 + 0.5;
+                this.speedX = (Math.random() - 0.5) * 0.5;
+                this.opacity = Math.random() * 0.5 + 0.3;
+                
+                // Velocity tambahan untuk efek "Burst"
+                this.vx = 0;
+                this.vy = 0;
+            }
+
+            update() {
+                // Terapkan velocity burst (perlahan kembali ke 0)
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                this.vx *= 0.95; // Friction (gesekan udara)
+                this.vy *= 0.95;
+
+                // Gerakan jatuh normal
+                this.x += this.speedX;
+                this.y += this.speedY;
+
+                // Reset jika keluar layar bawah
+                if (this.y > height) {
+                    this.reset();
+                }
+                // Wrap around jika keluar samping (opsional, tapi lebih bagus reset)
+                if (this.x > width) this.x = 0;
+                if (this.x < 0) this.x = width;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.fill();
+            }
+
+            // Fungsi untuk "meledak" saat diklik
+            repel(mouseX, mouseY) {
+                const dx = this.x - mouseX;
+                const dy = this.y - mouseY;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const forceRadius = 150; // Radius efek ledakan
+
+                if (distance < forceRadius) {
+                    const force = (forceRadius - distance) / forceRadius;
+                    const angle = Math.atan2(dy, dx);
+                    
+                    // Dorong partikel menjauh
+                    const pushStrength = 15; // Kekuatan ledakan
+                    this.vx += Math.cos(angle) * force * pushStrength;
+                    this.vy += Math.sin(angle) * force * pushStrength;
+                }
+            }
+        }
+
+        // Inisialisasi Salju
+        for (let i = 0; i < flakeCount; i++) {
+            flakes.push(new Flake());
+        }
+
+        // Animasi Loop
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            
+            for (let flake of flakes) {
+                flake.update();
+                flake.draw();
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        /* --- 3. Event Listener untuk Interaksi Salju --- */
+        function handleInteraction(x, y) {
+            for (let flake of flakes) {
+                flake.repel(x, y);
+            }
+        }
+
+        // Support Mouse
+        window.addEventListener('mousedown', (e) => {
+            handleInteraction(e.clientX, e.clientY);
+        });
+
+        // Support Touch (HP)
+        window.addEventListener('touchstart', (e) => {
+            // Prevent default agar tidak zoom/scroll aneh saat tap cepat
+            // e.preventDefault(); // (Opsional: aktifkan jika mengganggu scroll)
+            const touch = e.touches[0];
+            handleInteraction(touch.clientX, touch.clientY);
+        }, {passive: false});
+
+    </script>
 </body>
 </html>
